@@ -10,7 +10,7 @@ mongodb = "5.15.0"
 paper = "26.3.build.263-stable"
 shadow = "9.6.1"
 spotbugs-annotations = "4.10.5"
-spotbugs-plugin = "6.5.13"
+spotbugs-plugin = "6.5.15"
 sqlite = "3.54.1.0"
 
 [libraries]
