@@ -11,7 +11,7 @@ paper = "26.3.build.273-stable"
 shadow = "9.6.1"
 spotbugs-annotations = "4.10.5"
 spotbugs-plugin = "6.5.15"
-sqlite = "3.54.1.0"
+sqlite = "3.55.0.0"
 
 [libraries]
 commandapi-paper-shade = { module = "dev.jorel:commandapi-paper-shade", version.ref = "commandapi" }
