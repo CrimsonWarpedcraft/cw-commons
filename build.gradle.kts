@@ -1,8 +1,8 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import com.github.spotbugs.snom.SpotBugsTask
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.TimeZone
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import org.gradle.api.publish.maven.tasks.GenerateMavenPom
 import org.gradle.external.javadoc.StandardJavadocDocletOptions
 
@@ -16,19 +16,27 @@ plugins {
 
 group = "com.crimsonwarpedcraft.cwcommons"
 
-fun getTime(): String {
-    val sdf = SimpleDateFormat("yyMMdd-HHmm")
-    sdf.timeZone = TimeZone.getTimeZone("UTC")
-    return sdf.format(Date())
+object BuildVersion {
+    // JitPack can request the same release tag as either v1.2.3 or 1.2.3.
+    private val tag = Regex("""V?(\d+\.\d+(?:\.\d+)?)(-RC-\d+)?""")
+    private val timestamp = DateTimeFormatter.ofPattern("yyMMdd-HHmm").withZone(ZoneOffset.UTC)
+
+    fun resolve(ref: String?, now: Instant = Instant.now()): String {
+        if (ref.isNullOrBlank()) return "${timestamp.format(now)}-SNAPSHOT"
+
+        val name = ref.uppercase()
+        val match = tag.matchEntire(name)
+        if (match != null) {
+            val (number, candidate) = match.destructured
+            return if (candidate.isEmpty()) number else "$number$candidate-SNAPSHOT"
+        }
+
+        val branch = name.replace('/', '-')
+        return if (branch.endsWith("-SNAPSHOT")) branch else "$branch-SNAPSHOT"
+    }
 }
 
-version = (if (!hasProperty("ver")) {
-    "${getTime()}-SNAPSHOT"
-} else {
-    val ver = property("ver") as String
-    val base = if (ver.startsWith("v")) ver.drop(1) else ver.replace('/', '-')
-    if (ver.startsWith("v") && !ver.lowercase().contains("-rc-")) base else "$base-SNAPSHOT"
-}).uppercase()
+version = BuildVersion.resolve(providers.gradleProperty("ver").orNull)
 
 java {
     toolchain {
@@ -94,6 +102,38 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
     mockitoAgent(libs.mockito.core) { isTransitive = false }
     add(integrationTestSourceSet.implementationConfigurationName, sourceSets.main.get().output)
+}
+
+val checkVersioning = tasks.register("checkVersioning") {
+    group = "verification"
+    description = "Checks Gradle versions for release tags, JitPack aliases and development builds."
+    doLast {
+        val now = Instant.parse("2026-01-02T03:04:05Z")
+        val cases = mapOf(
+            null to "260102-0304-SNAPSHOT",
+            "" to "260102-0304-SNAPSHOT",
+            "v0.4.0" to "0.4.0",
+            "0.4.0" to "0.4.0",
+            "v1.0" to "1.0",
+            "1.0" to "1.0",
+            "v1.0.0-rc-1" to "1.0.0-RC-1-SNAPSHOT",
+            "1.0.0-RC-1" to "1.0.0-RC-1-SNAPSHOT",
+            "main" to "MAIN-SNAPSHOT",
+            "main-SNAPSHOT" to "MAIN-SNAPSHOT",
+            "b5f2f6f" to "B5F2F6F-SNAPSHOT",
+            "feature/example" to "FEATURE-EXAMPLE-SNAPSHOT",
+            "version/test" to "VERSION-TEST-SNAPSHOT",
+            "v1.2.3-fix" to "V1.2.3-FIX-SNAPSHOT"
+        )
+        cases.forEach { (ref, expected) ->
+            val actual = BuildVersion.resolve(ref, now)
+            check(actual == expected) { "For ver=$ref expected $expected, got $actual" }
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(checkVersioning)
 }
 
 tasks.test {
