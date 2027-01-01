@@ -93,6 +93,14 @@ test process and supplies these variables automatically.
 > **Windows / OneDrive:** if `gradlew build` fails with an access-denied error on `build/`, see the
 > workaround in [`CLAUDE.md`](CLAUDE.md#windows--onedrive-quirk).
 
+### Build versions
+
+Keep the `v` prefix on Git release tags. JitPack can pass either `v1.2.3` or `1.2.3` to Gradle
+as `-Pver`, and both produce version `1.2.3`. Two-part versions such as `v1.2` also work.
+Release candidates (`v1.2.3-rc-1`), branch names and commit hashes produce snapshots.
+Without `-Pver`, Gradle uses a UTC timestamp for the snapshot. `./gradlew checkVersioning`
+checks these rules and runs as part of `build`.
+
 ### Packaging tests
 
 `PackagingTest` runs during `test` and `build`. It opens the actual shadow JAR to check bundled
